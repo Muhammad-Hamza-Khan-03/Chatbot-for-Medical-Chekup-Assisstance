@@ -1,6 +1,6 @@
 # Medical Question Answering System
 
-A production-grade medical question-answering system using transformer models (BERT, MobileBERT, RoBERTa) for medical assistance and patient support.
+Research prototype comparing transformer-based question answering using BERT, MobileBERT and RoBERTa, with BLEU/ROUGE evaluation and documented experiment tracking. It is a machine learning comparison, not a clinical tool or a substitute for medical advice.
 
 ## Features
 
@@ -8,7 +8,7 @@ A production-grade medical question-answering system using transformer models (B
 - **Comprehensive Evaluation**: BLEU and ROUGE score calculation
 - **Data Exploration**: SQL-based querying of medical Q&A dataset
 - **Experiment Tracking**: Integration with Weights & Biases (wandb)
-- **Production-Ready**: Modular architecture with proper logging and configuration management
+- **Research workflow**: Modular configuration and logging for repeatable experiments
 - **Visualization**: Automatic generation of plots and evaluation metrics
 
 ## Documentation
@@ -29,7 +29,7 @@ The research conducted in this project evaluates three transformer models on the
 
 - **BERT**: Best overall balance with 18.5% exact match and 76.4% similar matches
 - **MobileBERT**: Lightweight model optimized for resource-constrained environments
-- **RoBERTa**: Highest ROUGE scores (F1: 0.593) demonstrating superior semantic understanding
+- **RoBERTa**: Highest ROUGE scores (F1: 0.593) on the reported evaluation run; this does not establish clinical accuracy
 
 For detailed results, methodology, and analysis, see [Research.md](Research.md).
 
