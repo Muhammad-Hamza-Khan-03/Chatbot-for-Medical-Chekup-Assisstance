@@ -1,326 +1,105 @@
-# Medical Question Answering System
+# Medical question answering: fine-tuning BERT, MobileBERT and RoBERTa on MedQuAD
 
-Research prototype comparing transformer-based question answering using BERT, MobileBERT and RoBERTa, with BLEU/ROUGE evaluation and documented experiment tracking. It is a machine learning comparison, not a clinical tool or a substitute for medical advice.
+A research codebase that fine-tunes three transformer models for extractive question answering on medical questions and compares them with exact match, BLEU and ROUGE. It uses Hugging Face Transformers through Simple Transformers, PyTorch, a YAML-configured training pipeline, Weights & Biases tracking, pytest, and a GitHub Actions job that runs the training notebook on a free Kaggle GPU every day. It was a university project; it is not a medical tool and gives no medical advice.
 
-## Features
+**Topics:** NLP · question answering · transformers · BERT · MobileBERT · RoBERTa · Hugging Face · Simple Transformers · PyTorch · fine-tuning · BLEU · ROUGE · model evaluation · Weights & Biases · MLOps · Kaggle · GitHub Actions · healthcare AI
 
-- **Multiple Model Support**: Train and evaluate BERT, MobileBERT, and RoBERTa models
-- **Comprehensive Evaluation**: BLEU and ROUGE score calculation
-- **Data Exploration**: SQL-based querying of medical Q&A dataset
-- **Experiment Tracking**: Integration with Weights & Biases (wandb)
-- **Research workflow**: Modular configuration and logging for repeatable experiments
-- **Visualization**: Automatic generation of plots and evaluation metrics
+## What it does
 
-## Documentation
+- Loads the [MedQuAD](https://github.com/abachaa/MedQuAD) dataset (16,407 question–answer pairs from NIH sources, with question types such as symptoms, treatment and susceptibility).
+- Converts each pair into SQuAD format and splits 75/25 into train and test.
+- Fine-tunes `bert-base-cased`, MobileBERT or RoBERTa with dropout 0.3 or 0.7 (1 epoch, learning rate 5e-5, batch 16).
+- Scores predictions with exact match, BLEU (NLTK, with smoothing) and ROUGE-1, ROUGE-2 and ROUGE-L, and saves plots.
+- Lets you explore the data with SQL through pandasql (`scripts/query_data.py`).
 
-This project includes comprehensive documentation to help you understand the research, implementation, and usage:
+## Architecture
 
-- **[Research.md](Research.md)**: Complete research paper documenting the comparative study of transformer models (BERT, MobileBERT, RoBERTa) on medical question answering. Includes methodology, results, analysis, and conclusions.
-
-- **[QUICKSTART.md](QUICKSTART.md)**: Quick start guide for getting up and running with the project.
-
-- **[PROJECT_STRUCTURE.md](PROJECT_STRUCTURE.md)**: Detailed documentation of the project structure and architecture.
-
-- **README.md** (this file): Overview, installation, and usage instructions.
-
-### Research Overview
-
-The research conducted in this project evaluates three transformer models on the MedQuad dataset (16,407 medical Q&A pairs):
-
-- **BERT**: Best overall balance with 18.5% exact match and 76.4% similar matches
-- **MobileBERT**: Lightweight model optimized for resource-constrained environments
-- **RoBERTa**: Highest ROUGE scores (F1: 0.593) on the reported evaluation run; this does not establish clinical accuracy
-
-For detailed results, methodology, and analysis, see [Research.md](Research.md).
-
-## Project Structure
-
-```
-Chatbot-for-Medical-Chekup-Assisstance/
-├── src/                    # Source code
-│   ├── data/              # Data loading and preprocessing
-│   │   ├── data_loader.py
-│   │   └── data_formatter.py
-│   ├── models/            # Model training and evaluation
-│   │   ├── model_trainer.py
-│   │   └── model_evaluator.py
-│   ├── utils/             # Utility functions
-│   │   ├── logger.py
-│   │   └── visualization.py
-│   ├── config/            # Configuration management
-│   │   └── config.py
-│   └── pipeline.py        # Main pipeline
-├── scripts/               # Executable scripts
-│   ├── train.py          # Training script
-│   ├── run_pipeline.py   # Complete pipeline
-│   └── query_data.py     # Data exploration
-├── config/               # Configuration files
-│   └── default_config.yaml
-├── data/                 # Data storage
-│   ├── raw/              # Raw data files
-│   └── processed/        # Processed data
-├── models/               # Model checkpoints
-│   └── checkpoints/
-├── logs/                 # Logs and plots
-│   └── plots/
-├── tests/                # Unit tests
-├── Notebook/             # Jupyter notebooks
-│   └── MDQCW1.ipynb     # Main research notebook
-├── requirements.txt      # Python dependencies
-├── setup.py             # Package setup
-├── Research.md          # Research paper and analysis
-├── QUICKSTART.md        # Quick start guide
-├── PROJECT_STRUCTURE.md  # Project structure documentation
-└── README.md            # This file
+```mermaid
+flowchart LR
+  csv[("MedQuAD train.csv<br/>qtype, Question, Answer")] --> load["data_loader<br/>75/25 split"]
+  load --> fmt["data_formatter<br/>SQuAD format"]
+  cfg[("config/default_config.yaml")] --> train
+  fmt --> train["model_trainer<br/>Simple Transformers<br/>BERT · MobileBERT · RoBERTa"]
+  train --> ckpt[("models/checkpoints")]
+  train -.-> wandb[("Weights & Biases")]
+  ckpt --> eval["model_evaluator<br/>exact match, BLEU, ROUGE"]
+  eval --> plots[("logs/plots")]
+  gha["GitHub Actions<br/>daily"] --> kaggle["Kaggle GPU notebook"] --> train
 ```
 
-## Installation
+## Results (one training run each)
 
-### Prerequisites
+| Model | Dropout | Exact | Similar | Wrong | BLEU | ROUGE-1 F1 |
+|---|---|---:|---:|---:|---:|---:|
+| BERT | 0.3 | 760 | 3,136 | 206 | 0.572 | 0.459 |
+| BERT | 0.7 | 759 | 3,135 | 208 | 0.574 | 0.470 |
+| MobileBERT | 0.3 | 0 | 4,102 | 0 | 0.623 | 0.283 |
+| MobileBERT | 0.7 | 0 | 4,102 | 0 | 0.619 | 0.318 |
+| RoBERTa | 0.3 | 19 | 230 | 1 | 0.566 | 0.593 |
 
-- Python 3.8 or higher
-- CUDA-capable GPU (recommended for training)
+RoBERTa was trained on 1,000 samples and scored on 250, so its row is not comparable to the others. Full method and discussion: [Research.md](Research.md).
 
-### Setup
+## What to watch for if you reuse this setup
 
-1. Clone the repository:
+- **The context is the answer.** `data_formatter.py` uses each gold answer as the passage and marks the whole passage as the answer span. At test time the model is also given the correct answer as context. This measures how well a model copies a span it is handed, not whether it can find an answer. A real medical QA system needs a retrieval step that supplies passages the model has not been told are correct, then extracts or generates the answer.
+- **BLEU and ROUGE can disagree badly.** MobileBERT has the best BLEU and the worst ROUGE, with zero exact or wrong answers, which suggests it returns near-identical partial spans every time. Read a sample of predictions before trusting any single metric.
+- **One epoch and one seed** per setting, so small differences (dropout 0.3 vs 0.7) are within noise.
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Models | Hugging Face Transformers, Simple Transformers `QuestionAnsweringModel`, PyTorch |
+| Data | pandas, NumPy, scikit-learn (split), pandasql |
+| Metrics | NLTK BLEU, `rouge` |
+| Tracking | Weights & Biases (optional), Python logging |
+| Config | YAML, command-line overrides |
+| Automation | Makefile, GitHub Actions, Kaggle API (GPU kernel) |
+| Testing | pytest |
+
+## Run it
+
+A CUDA GPU is recommended for training.
+
 ```bash
-git clone https://github.com/Muhammad-Hamza-Khan-03/Chatbot-for-Medical-Chekup-Assisstance
+git clone https://github.com/Muhammad-Hamza-Khan-03/Chatbot-for-Medical-Chekup-Assisstance.git
 cd Chatbot-for-Medical-Chekup-Assisstance
-```
-
-2. Create a virtual environment:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-3. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-4. Install the package (optional, for development):
-```bash
-pip install -e .
-```
-
-5. Download NLTK data (required for BLEU score calculation):
-```python
-import nltk
-nltk.download('punkt')
-```
-
-## Usage
-
-### Configuration
-
-The system uses YAML configuration files. A default configuration is provided at `config/default_config.yaml`. You can create custom configurations or override settings via command-line arguments.
-
-### Quick Start
-
-#### 1. Run Complete Pipeline
-
-Run the entire pipeline (data loading, training, and evaluation):
-
-```bash
+python -m venv venv && source venv/bin/activate
+make setup                                   # install + NLTK data
+cp dataset/train.csv data/raw/train.csv
 python scripts/run_pipeline.py --config config/default_config.yaml
+python scripts/train.py --config config/default_config.yaml --model-type roberta --dropout 0.3
+python scripts/query_data.py                 # SQL exploration of the dataset
+make test
 ```
 
-#### 2. Train a Model
+To run on a Kaggle GPU from GitHub Actions, add `KAGGLE_USERNAME` and `KAGGLE_KEY` as repository secrets; `.github/workflows/run_automation.yml` pushes `kaggle_notebook/` and starts it daily. More detail: [QUICKSTART.md](QUICKSTART.md).
 
-Train a specific model:
+## Project layout
 
-```bash
-python scripts/train.py --config config/default_config.yaml --model-type bert --dropout 0.3
+```
+src/data/          load CSV, split, convert to SQuAD format
+src/models/        trainer and evaluator
+src/config/        YAML config loading
+src/utils/         logging and plots
+src/pipeline.py    load → train → evaluate
+scripts/           train, run_pipeline, query_data, example_usage
+config/            default_config.yaml
+kaggle_notebook/   notebook and metadata for the Kaggle GPU run
+tests/             data loader tests
+Research.md        full write-up
 ```
 
-Available model types:
-- `bert` (default: bert-base-cased)
-- `mobilebert` (default: google/mobilebert-uncased)
-- `roberta` (default: roberta-base)
+## My role
 
-#### 3. Explore Data
+University group project. I worked on data preparation, the fine-tuning runs and the shared evaluation code.
 
-Query and explore the dataset:
+## What this project shows
 
-```bash
-python scripts/query_data.py --data-path data/raw/train.csv --plot-distribution
-```
+- Fine-tuning and comparing transformer models with a config-driven, repeatable pipeline.
+- Evaluating generated text with several metrics and spotting where they mislead.
+- Running GPU training for free by scheduling Kaggle kernels from CI.
 
-Execute custom SQL queries:
+## Author
 
-```bash
-python scripts/query_data.py --data-path data/raw/train.csv --query "SELECT Question, Answer FROM df WHERE qtype = 'treatment' LIMIT 5"
-```
-
-### Programmatic Usage
-
-```python
-from src.pipeline import MedicalQAPipeline
-
-# Initialize pipeline
-pipeline = MedicalQAPipeline(config_path='config/default_config.yaml')
-
-# Run complete pipeline
-trainer, results = pipeline.run_full_pipeline()
-
-# Or run step by step
-df = pipeline.load_and_explore_data()
-train_data, test_data, test_df, formatted_test_data = pipeline.prepare_data(df)
-trainer = pipeline.train_model(train_data, test_data)
-results = pipeline.evaluate_model(trainer, test_data, test_df, formatted_test_data)
-```
-
-## Configuration
-
-### Default Configuration
-
-The default configuration (`config/default_config.yaml`) includes:
-
-- **Data Settings**: Path to training data, test split ratio
-- **Model Settings**: Model type, hyperparameters (learning rate, batch size, dropout)
-- **Training Settings**: Output directory, wandb project, evaluation settings
-- **Evaluation Settings**: Metrics to calculate, number of samples
-- **Logging Settings**: Log level, log directory
-
-### Custom Configuration
-
-Create your own configuration file:
-
-```yaml
-data:
-  train_path: "data/raw/train.csv"
-  test_size: 0.25
-  random_state: 42
-
-model:
-  model_type: "bert"
-  model_name: "bert-base-cased"
-  learning_rate: 5e-5
-  num_train_epochs: 3
-  train_batch_size: 16
-  dropout: 0.3
-  use_cuda: true
-
-training:
-  output_dir: "models/checkpoints"
-  wandb_project: "medical-qa-experiments"
-  evaluate_during_training: true
-```
-
-## Data Format
-
-The system expects a CSV file with the following columns:
-- `qtype`: Question type (e.g., treatment, symptoms, prevention)
-- `Question`: The medical question
-- `Answer`: The answer to the question
-
-Example:
-```csv
-qtype,Question,Answer
-treatment,"What is the treatment for diabetes?","Treatment includes medication, diet, and exercise."
-symptoms,"What are symptoms of flu?","Symptoms include fever, cough, and fatigue."
-```
-
-## Model Training
-
-### Supported Models
-
-1. **BERT**: `bert-base-cased` - Standard BERT model
-2. **MobileBERT**: `google/mobilebert-uncased` - Lightweight BERT variant
-3. **RoBERTa**: `roberta-base` - Robustly optimized BERT
-
-### Training Process
-
-1. Data is converted to SQuAD format
-2. Split into training and test sets
-3. Model is fine-tuned on the training data
-4. Evaluation is performed during and after training
-5. Metrics (BLEU, ROUGE) are calculated
-
-### Hyperparameters
-
-Key hyperparameters that can be adjusted:
-- `learning_rate`: Learning rate (default: 5e-5)
-- `num_train_epochs`: Number of training epochs (default: 1)
-- `train_batch_size`: Batch size (default: 16)
-- `dropout`: Dropout rate (default: 0.3)
-
-## Evaluation Metrics
-
-The system calculates:
-
-1. **Basic Evaluation**: Correct, similar, incorrect predictions
-2. **BLEU Score**: Measures n-gram precision
-3. **ROUGE Score**: Measures recall-oriented metrics (ROUGE-1, ROUGE-2, ROUGE-L)
-
-For detailed evaluation results, metric analysis, and comparative performance across models, see [Research.md](Research.md).
-
-## Experiment Tracking
-
-To enable Weights & Biases tracking:
-
-1. Install wandb: `pip install wandb`
-2. Login: `wandb login`
-3. Set `wandb_project` in configuration file
-
-## Logging
-
-Logs are saved to the `logs/` directory. Log levels can be configured:
-- `DEBUG`: Detailed information
-- `INFO`: General information (default)
-- `WARNING`: Warning messages
-- `ERROR`: Error messages
-- `CRITICAL`: Critical errors
-
-## Development
-
-### Running Tests
-
-```bash
-pytest tests/
-```
-
-### Code Structure
-
-- **Modular Design**: Each component is in its own module
-- **Separation of Concerns**: Data, models, and utilities are separated
-- **Configuration Management**: Centralized configuration system
-- **Logging**: Comprehensive logging throughout the pipeline
-
-## Troubleshooting
-
-### Common Issues
-
-1. **CUDA Out of Memory**: Reduce `train_batch_size` in configuration
-2. **NLTK Data Missing**: Run `nltk.download('punkt')`
-3. **Model Not Found**: Ensure you have internet connection for downloading models
-4. **Data File Not Found**: Check the path in configuration file
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Add tests if applicable
-5. Submit a pull request
-
-## Citation
-
-If you use this code in your research, please cite:
-
-```bibtex
-@software{medical_qa_system,
-  title = {Medical Question Answering System},
-  author = {Muhammad Hamza},
-  year = {2025},
-  url = {https://github.com/Muhammad-Hamza-Khan-03/Chatbot-for-Medical-Chekup-Assisstance}
-}
-```
-
-## Acknowledgments
-
-- Hugging Face for transformer models
-- SimpleTransformers for easy model training
-- Weights & Biases for experiment tracking
+Muhammad Hamza Khan, Full-Stack AI Engineer, Lahore, Pakistan · [Portfolio](https://muhammadhamzakhan.vercel.app/) · [LinkedIn](https://www.linkedin.com/in/muhammadhamzakhan/) · [GitHub](https://github.com/Muhammad-Hamza-Khan-03)
