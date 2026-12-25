@@ -11,7 +11,7 @@ from typing import Iterator
 from .medical_chat import DISCLAIMER, MedicalChatbot
 
 CSS = """
-.gradio-container {max-width: 860px !important; margin: 0 auto !important;}
+.gradio-container {width: 100% !important; max-width: 860px !important; margin: 0 auto !important;}
 footer {display: none !important;}
 .mq-source {margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: #f0fdfa;
   border: 1px solid #ccfbf1; font-size: .86rem; color: #115e59; animation: mqRise .4s ease both;}
