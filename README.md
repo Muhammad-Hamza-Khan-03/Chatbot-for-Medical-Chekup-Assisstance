@@ -1,5 +1,7 @@
 # Medical question answering: fine-tuning BERT, MobileBERT and RoBERTa on MedQuAD
 
+[![Open In Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/Muhammad-Hamza-Khan-03/Chatbot-for-Medical-Chekup-Assisstance/blob/main/notebooks/medical_qa_colab.ipynb)
+
 A research codebase that fine-tunes three transformer models for extractive question answering on medical questions and compares them with exact match, BLEU and ROUGE. It uses Hugging Face Transformers through Simple Transformers, PyTorch, a YAML-configured training pipeline, Weights & Biases tracking, pytest, and a GitHub Actions job that runs the training notebook on a free Kaggle GPU every day. It was a university project; it is not a medical tool and gives no medical advice.
 
 **Topics:** NLP · question answering · transformers · BERT · MobileBERT · RoBERTa · Hugging Face · Simple Transformers · PyTorch · fine-tuning · BLEU · ROUGE · model evaluation · Weights & Biases · MLOps · Kaggle · GitHub Actions · healthcare AI
@@ -26,6 +28,16 @@ flowchart LR
   eval --> plots[("logs/plots")]
   gha["GitHub Actions<br/>daily"] --> kaggle["Kaggle GPU notebook"] --> train
 ```
+
+## Try the chatbot in Colab
+
+Open the notebook with the button above, pick a free **T4 GPU** (Runtime > Change runtime type), and run all cells. It installs the project, explores the data, fine-tunes BERT, scores it, and opens a chat app with a public link.
+
+The training data hands the model the correct passage, so the chatbot adds a retrieval step (`src/demo/medical_chat.py`): TF-IDF finds the closest MedQuAD question, the fine-tuned model picks the answer from that passage, and every reply shows its source and a medical disclaimer. When nothing matches well, the bot says so instead of guessing.
+
+![How the chatbot answers a question](docs/images/chatbot-architecture.png)
+
+![MedQuAD questions by type](docs/images/dataset-question-types.png)
 
 ## Results (one training run each)
 
@@ -82,8 +94,10 @@ src/data/          load CSV, split, convert to SQuAD format
 src/models/        trainer and evaluator
 src/config/        YAML config loading
 src/utils/         logging and plots
+src/demo/          chat demo: retrieval + answer extraction
 src/pipeline.py    load → train → evaluate
 scripts/           train, run_pipeline, query_data, example_usage
+notebooks/         Colab notebook (end to end, with chat app)
 config/            default_config.yaml
 kaggle_notebook/   notebook and metadata for the Kaggle GPU run
 tests/             data loader tests

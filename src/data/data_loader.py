@@ -72,7 +72,8 @@ class DataLoader:
             raise ValueError("Data not loaded. Call load_data() first.")
         
         logger.debug(f"Executing query: {query}")
-        result = sqldf(query, globals())
+        # pandasql looks tables up by name, so pass the loaded DataFrame as "df"
+        result = sqldf(query, {"df": self.df})
         return result
     
     def get_qtype_distribution(self) -> pd.Series:

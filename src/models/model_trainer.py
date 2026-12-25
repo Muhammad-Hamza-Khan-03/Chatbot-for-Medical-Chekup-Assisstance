@@ -64,8 +64,12 @@ class ModelTrainer:
         logger.info(f"Using CUDA: {self.use_cuda}")
         logger.info(f"Training arguments: {self.train_args}")
         
+        # Load through the "auto" classes so a fast tokenizer is used. With
+        # simpletransformers 0.70.8 the slow BertTokenizer that model_type "bert"
+        # picks fails during feature conversion. BERT, MobileBERT and RoBERTa
+        # all load the same weights this way.
         self.model = QuestionAnsweringModel(
-            self.model_type,
+            "auto",
             self.model_name,
             args=self.train_args,
             use_cuda=self.use_cuda
@@ -117,7 +121,7 @@ class ModelTrainer:
         """
         logger.info(f"Loading model from {model_path}")
         self.model = QuestionAnsweringModel(
-            self.model_type,
+            "auto",
             model_path,
             args=self.train_args,
             use_cuda=self.use_cuda

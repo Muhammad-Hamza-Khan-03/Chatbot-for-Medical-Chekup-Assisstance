@@ -70,3 +70,7 @@ config/secrets.yaml
 
 # Notebooks
 Notebook/
+# Simple Transformers output
+outputs/
+cache_dir/
+runs/
