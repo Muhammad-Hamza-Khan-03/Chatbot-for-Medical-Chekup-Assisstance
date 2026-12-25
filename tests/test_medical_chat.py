@@ -55,6 +55,10 @@ def test_stream_reply_shows_steps_then_full_reply(kb):
     from src.demo.app import stream_reply
 
     bot = MedicalChatbot(FirstSentenceModel(), PassageRetriever(kb))
-    frames = list(stream_reply(bot, "What are the symptoms of glaucoma?", delay=0))
+    frames = list(stream_reply(bot, "What are the symptoms of glaucoma?", delay=0, min_step=0))
     assert "Searching" in frames[0] and "Reading" in frames[1]
-    assert frames[-1] == bot.format_reply(bot.ask("What are the symptoms of glaucoma?"))
+    assert frames[-1].startswith("Glaucoma often has no early symptoms.")
+    assert "MedQuAD" in frames[-1] and DISCLAIMER in frames[-1]
+
+    declined = list(stream_reply(bot, "best pizza in town", delay=0, min_step=0))
+    assert "will not guess" in declined[-1]

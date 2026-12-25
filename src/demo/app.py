@@ -2,7 +2,7 @@
 
 Each reply shows the real steps as they happen: searching MedQuAD, reading the
 best passage with the fine-tuned model, then the answer streams in with its
-source and the medical disclaimer.
+source and the medical disclaimer in their own boxes.
 """
 import inspect
 import time
@@ -20,12 +20,13 @@ DEFAULT_EXAMPLES = [
 CSS = """
 .gradio-container {max-width: 980px !important; margin: 0 auto !important;}
 #mq-hero {
-  position: relative; overflow: hidden; border-radius: 18px; padding: 26px 28px 22px;
+  position: relative; overflow: hidden; border-radius: 18px; padding: 20px 26px 18px;
   background: linear-gradient(120deg, #0f766e, #0e7490 55%, #1d4ed8);
   background-size: 200% 200%; animation: mqGradient 12s ease infinite; color: #fff;
 }
 #mq-hero h1 {margin: 0 0 6px; font-size: 1.65rem; font-weight: 700; color: #fff; letter-spacing: -0.01em;}
 #mq-hero p {margin: 0; opacity: .92; font-size: .98rem; color: #fff;}
+#mq-hero .mq-status, #mq-hero .mq-chip {color: #fff !important;}
 .mq-status {display: inline-flex; align-items: center; gap: 8px; margin-bottom: 12px;
   font-size: .82rem; background: rgba(255,255,255,.16); padding: 4px 11px; border-radius: 999px;}
 .mq-dot {width: 8px; height: 8px; border-radius: 50%; background: #4ade80; animation: mqPulse 1.8s infinite;}
@@ -34,7 +35,10 @@ CSS = """
   border: 1px solid rgba(255,255,255,.22); opacity: 0; animation: mqRise .5s ease forwards;}
 .mq-chip:nth-child(2) {animation-delay: .08s} .mq-chip:nth-child(3) {animation-delay: .16s}
 .mq-chip:nth-child(4) {animation-delay: .24s}
-#mq-note {font-size: .85rem; color: #64748b; text-align: center; margin-top: 4px;}
+.mq-source {margin-top: 12px; padding: 8px 12px; border-radius: 10px; background: #f0fdfa;
+  border: 1px solid #ccfbf1; font-size: .86rem; color: #115e59; animation: mqRise .4s ease both;}
+.mq-disclaimer {margin-top: 8px; font-size: .8rem; color: #64748b; font-style: italic; animation: mqRise .5s ease both;}
+.mq-declined {color: #9a3412;}
 .message-row {animation: mqRise .35s ease both;}
 .mq-step {display: inline-flex; align-items: center; gap: 10px; color: #0f766e; font-weight: 500;}
 .mq-spin {width: 15px; height: 15px; border-radius: 50%; border: 2px solid #99f6e4;
@@ -76,24 +80,58 @@ def _step(text: str) -> str:
     return f'<span class="mq-step"><span class="mq-spin"></span>{text}</span>'
 
 
-def stream_reply(bot: MedicalChatbot, message: str, delay: float = 0.015) -> Iterator[str]:
-    """Yield what the chat bubble shows while each real step runs."""
+def _escape(text: str) -> str:
+    return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def _footer(result) -> str:
+    parts = []
+    if result.get("answer"):
+        src = result["sources"][0]
+        qtype = f" · {src['qtype']}" if src.get("qtype") else ""
+        parts.append(
+            f'<div class="mq-source">📚 <b>Source:</b> MedQuAD (NIH), '
+            f'"{_escape(str(src["question"]))}"{qtype} · match {src["score"]:.2f}</div>'
+        )
+    parts.append(f'<div class="mq-disclaimer">⚕️ {DISCLAIMER}</div>')
+    return "\n".join(parts)
+
+
+def stream_reply(
+    bot: MedicalChatbot, message: str, delay: float = 0.04, min_step: float = 0.7
+) -> Iterator[str]:
+    """Yield what the chat bubble shows while each real step runs.
+
+    Each step stays on screen for at least min_step seconds, so the loader
+    does not flash by on a fast GPU.
+    """
+    start = time.time()
     yield _step("Searching 16,407 MedQuAD answers")
     hits = bot.retriever.search(message, top_k=3)
+    time.sleep(max(0.0, min_step - (time.time() - start)))
     if not hits or hits[0]["score"] < bot.min_score:
-        yield bot.format_reply({"answer": None, "sources": hits})
+        result = {"answer": None, "sources": hits}
+        yield (
+            '<span class="mq-declined">I could not find this in the MedQuAD data, so I will not guess. '
+            "Try asking about symptoms, causes, treatment or tests for a named condition.</span>\n"
+            + _footer(result)
+        )
         return
 
+    start = time.time()
     yield _step("Reading the best passage with fine-tuned BERT")
-    reply = bot.format_reply(bot.read(message, hits))
+    result = bot.read(message, hits)
+    time.sleep(max(0.0, min_step - (time.time() - start)))
 
-    answer, _, rest = reply.partition("\n\n**Source:**")
+    answer = _escape(result["answer"])
+    if not result.get("from_model", True):
+        answer = "The model found no short answer, so here is the source passage:\n\n" + answer
     words = answer.split(" ")
     typing = ' <span class="mq-typing"><i></i><i></i><i></i></span>'
-    for i in range(4, len(words), 4):
+    for i in range(3, len(words), 3):
         yield " ".join(words[:i]) + typing
         time.sleep(delay)
-    yield reply
+    yield answer + "\n" + _footer(result)
 
 
 def _supports(func, name: str) -> bool:
@@ -118,7 +156,7 @@ def build_demo(bot: MedicalChatbot, examples: Optional[List[str]] = None):
     if not in_launch:
         blocks_kwargs.update(style)
 
-    chatbot_kwargs = {"height": 500, "placeholder": PLACEHOLDER, "layout": "bubble"}
+    chatbot_kwargs = {"height": 430, "placeholder": PLACEHOLDER, "layout": "bubble"}
     chat_kwargs = {}
     if _supports(gr.Chatbot.__init__, "type"):
         chatbot_kwargs["type"] = "messages"
@@ -136,6 +174,5 @@ def build_demo(bot: MedicalChatbot, examples: Optional[List[str]] = None):
             examples=examples or DEFAULT_EXAMPLES,
             **chat_kwargs,
         )
-        gr.Markdown(f"⚕️ {DISCLAIMER}", elem_id="mq-note")
 
     return demo, (style if in_launch else {})
