@@ -49,3 +49,12 @@ def test_chatbot_declines_when_nothing_matches(kb):
     result = bot.ask("best pizza in town")
     assert result["answer"] is None
     assert "will not guess" in bot.format_reply(result)
+
+
+def test_stream_reply_shows_steps_then_full_reply(kb):
+    from src.demo.app import stream_reply
+
+    bot = MedicalChatbot(FirstSentenceModel(), PassageRetriever(kb))
+    frames = list(stream_reply(bot, "What are the symptoms of glaucoma?", delay=0))
+    assert "Searching" in frames[0] and "Reading" in frames[1]
+    assert frames[-1] == bot.format_reply(bot.ask("What are the symptoms of glaucoma?"))

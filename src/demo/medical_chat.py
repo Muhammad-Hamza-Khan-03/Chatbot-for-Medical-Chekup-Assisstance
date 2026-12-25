@@ -114,6 +114,10 @@ class MedicalChatbot:
         if not hits or hits[0]["score"] < self.min_score:
             return {"answer": None, "sources": hits}
 
+        return self.read(question, hits)
+
+    def read(self, question: str, hits: List[Dict[str, Any]]) -> Dict[str, Any]:
+        """Let the fine-tuned model pick the answer from the best passage in hits."""
         best = hits[0]
         to_predict = [{"context": best["answer"], "qas": [{"question": question, "id": "0"}]}]
         answers, probabilities = self.qa_model.predict(to_predict)
